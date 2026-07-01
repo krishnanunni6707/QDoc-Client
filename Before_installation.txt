@@ -1,0 +1,21 @@
+
+=======> QDoc Local Printer Engine - Installation Notes <======= 
+
+Welcome to the QDoc Local Printer Engine setup wizard! 
+
+Please read the following prerequisites before proceeding with the installation:
+
+1. Supported Operating Systems:
+   - Windows 10 or Windows 11 (64-bit recommended)
+
+2. Prerequisites:
+   - Ensure your physical printers (e.g., Epson, HP, etc.) are already installed, 
+     powered on, and visible in your Windows Control Panel under "Printers & Scanners".
+   - Make sure your web browser (Chrome, Edge, Brave, or Firefox) is up to date.
+
+3. Background Port:
+   - This application runs a secure local background service on Port 8765. 
+     If you have a firewall prompt during or after installation, please allow 
+     the application to run locally.
+
+Click "Next" to begin the installation process.

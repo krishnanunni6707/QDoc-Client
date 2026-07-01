@@ -1,0 +1,32 @@
+
+==========> QDoc Local Printer Engine - Quick Start Guide <==========
+
+Installation is complete! The QDoc Printer Engine is now running silently 
+in the background on your computer.
+
+Follow these 3 simple steps to connect it to your web account:
+
+Step 1: Check your System Tray
+Look at the bottom-right corner of your Windows taskbar (near the system clock). 
+You will see a purple/green icon for "QDoc". 
+(If you don't see it, click the small up-arrow icon to show hidden icons).
+
+Step 2: Link Your Web Account
+1. Right-click the QDoc system tray icon.
+2. Select "Link Web Account" from the menu.
+3. Paste your official web application domain.
+4. Click "Establish Connection".
+
+Step 3: Unblock Insecure Content in Browser (First-time setup only)
+Because your web app is securely hosted online, your browser will initially 
+block it from talking to your local computer printer. Unblock it by doing this:
+1. Open your Vercel website dashboard in your browser.
+2. Click the Lock/Tune icon on the far left of your browser's address bar.
+3. Click "Site settings".
+4. Find "Insecure content" and change it from "Block (default)" to "Allow".
+5. Refresh your website dashboard.
+
+The connection status bar on your website will turn green and active!
+
+========================================================================
+Thank you for installing QDoc!

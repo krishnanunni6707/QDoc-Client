@@ -1,0 +1,7 @@
+/build
+/dist
+/qdoc_win_env
+.unni
+test.py
+qdoc_client.spec
+*.json
