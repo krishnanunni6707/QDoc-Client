@@ -117,8 +117,15 @@ if ($certificateConfigured) {
 }
 
 if ($Installer) {
-    $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-    if (Test-Path $iscc) {
+    $isccCandidates = @(
+        $env:ISCC_PATH
+        "C:\Program Files\Inno Setup 6\ISCC.exe"
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    )
+    $iscc = $isccCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($iscc) {
+        Write-Output "Using Inno Setup compiler: $iscc"
         & $iscc "/DAppVersion=$version" (Join-Path $PSScriptRoot "installer.iss")
         $setupPath = Join-Path $PSScriptRoot "installer_out\QDoc-Setup-$version.exe"
         if ($certificateConfigured) {

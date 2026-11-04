@@ -45,13 +45,11 @@ def load_logo(size: tuple[int, int] = (64, 64)) -> Image.Image:
 def check_license(state: AppState) -> bool:
     machine_id = get_machine_id()
     if not os.path.exists(LICENSE_PATH):
-        win32api.MessageBox(0, f"License file is missing.\n\nMachine ID: {machine_id}", "Launch Failure", win32con.MB_OK | win32con.MB_ICONERROR)
         return False
     try:
         state.set_license_payload(verify_license(str(LICENSE_PATH), machine_id))
         return True
-    except Exception as error:
-        win32api.MessageBox(0, f"License validation failed.\n\nMachine ID: {machine_id}\n\n{error}", "Launch Failure", win32con.MB_OK | win32con.MB_ICONERROR)
+    except Exception:
         return False
 
 
@@ -85,10 +83,6 @@ def main() -> None:
 
     install_exception_hooks(fatal_callback=fatal_error)
     LOGGER.info("Starting QDoc client")
-    if not check_license(state):
-        return
-    state.running = True
-    printing_engine = PrintingEngine(preferred_printer=state.preferred_printer, max_size_bytes=state.max_payload_size_bytes)
     commands: queue.Queue[tuple[str, object | None]] = queue.Queue()
     root = tk.Tk()
 
@@ -98,44 +92,62 @@ def main() -> None:
             state.tray_icon.stop()
         root.destroy()
 
-    ui = QDocUI(root, state, commands, quit_app)
+    services_started = False
+
+    def start_services() -> None:
+        nonlocal services_started
+        if services_started:
+            return
+        services_started = True
+        state.running = True
+        printing_engine = PrintingEngine(
+            preferred_printer=state.preferred_printer,
+            max_size_bytes=state.max_payload_size_bytes,
+        )
+
+        def server_bind_error() -> None:
+            commands.put(("port_error", None))
+
+        server_thread = threading.Thread(
+            target=start_websocket_server,
+            args=(state, printing_engine, server_bind_error),
+            daemon=True,
+        )
+        server_thread.start()
+
+        def tray_open(_: object, __: object) -> None:
+            commands.put(("show_dashboard", None))
+
+        def tray_link(_: object, __: object) -> None:
+            commands.put(("show_link_tab", None))
+
+        def tray_logs(_: object, __: object) -> None:
+            commands.put(("open_logs", None))
+
+        def tray_quit(_: object, __: object) -> None:
+            commands.put(("quit", None))
+
+        state.tray_icon = pystray.Icon(
+            "QDoc",
+            load_logo(),
+            title="QDoc Local Printer Engine",
+            menu=pystray.Menu(
+                pystray.MenuItem("Open Control Dashboard", tray_open),
+                pystray.MenuItem("Link Web Account", tray_link),
+                pystray.MenuItem("Open Log Folder", tray_logs),
+                pystray.MenuItem("Exit Application", tray_quit),
+            ),
+        )
+        threading.Thread(target=state.tray_icon.run, daemon=True).start()
+
+    ui = QDocUI(root, state, commands, quit_app, on_license_ready=start_services)
     state.root_window = root
     state.dashboard_app = ui
-
-    def server_bind_error() -> None:
-        commands.put(("port_error", None))
-
-    server_thread = threading.Thread(
-        target=start_websocket_server,
-        args=(state, printing_engine, server_bind_error),
-        daemon=True,
-    )
-    server_thread.start()
-
-    def tray_open(_: object, __: object) -> None:
-        commands.put(("show_dashboard", None))
-
-    def tray_link(_: object, __: object) -> None:
-        commands.put(("show_link_tab", None))
-
-    def tray_logs(_: object, __: object) -> None:
-        commands.put(("open_logs", None))
-
-    def tray_quit(_: object, __: object) -> None:
-        commands.put(("quit", None))
-
-    state.tray_icon = pystray.Icon(
-        "QDoc",
-        load_logo(),
-        title="QDoc Local Printer Engine",
-        menu=pystray.Menu(
-            pystray.MenuItem("Open Control Dashboard", tray_open),
-            pystray.MenuItem("Link Web Account", tray_link),
-            pystray.MenuItem("Open Log Folder", tray_logs),
-            pystray.MenuItem("Exit Application", tray_quit),
-        ),
-    )
-    threading.Thread(target=state.tray_icon.run, daemon=True).start()
+    if check_license(state):
+        ui.show_overview()
+        start_services()
+    else:
+        ui.show_license_setup()
     root.mainloop()
 
 

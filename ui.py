@@ -60,16 +60,24 @@ def _set_startup(enabled: bool) -> None:
 
 
 class QDocUI:
-    def __init__(self, root: tk.Tk, state: AppState, commands: Any, on_quit: Any) -> None:
+    def __init__(
+        self,
+        root: tk.Tk,
+        state: AppState,
+        commands: Any,
+        on_quit: Any,
+        on_license_ready: Any = None,
+    ) -> None:
         self.root = root
         self.state = state
         self.commands = commands
         self.on_quit = on_quit
+        self.on_license_ready = on_license_ready
         self.root.title("QDoc Control Engine")
         self.root.geometry("760x560")
         self.root.resizable(False, False)
         self.root.configure(bg="#FBFBFC")
-        self.root.protocol("WM_DELETE_WINDOW", lambda: self.commands.put(("hide", None)))
+        self.root.protocol("WM_DELETE_WINDOW", self.on_quit)
         self._build()
         self.poll_commands()
 
@@ -94,6 +102,87 @@ class QDocUI:
         self.content.pack(fill="both", expand=True)
         self.show_overview()
 
+    def _available_printers(self) -> tuple[list[str], str | None]:
+        try:
+            printers = [
+                printer[2]
+                for printer in win32print.EnumPrinters(
+                    win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
+                )
+                if len(printer) > 2 and printer[2]
+            ]
+            return printers, None
+        except (OSError, RuntimeError) as error:
+            return [], str(error)
+
+    def _render_printers(self) -> None:
+        printers, error = self._available_printers()
+        section = tk.LabelFrame(
+            self.content,
+            text="Available printers",
+            bg="#FBFBFC",
+            padx=10,
+            pady=8,
+        )
+        section.pack(fill="x", pady=(0, 10))
+        if error:
+            tk.Label(
+                section,
+                text=f"Unable to enumerate printers: {error}",
+                fg="#B91C1C",
+                bg="#FBFBFC",
+                anchor="w",
+            ).pack(fill="x")
+        elif printers:
+            for printer in printers:
+                tk.Label(section, text=printer, bg="#FBFBFC", anchor="w").pack(fill="x")
+        else:
+            tk.Label(
+                section,
+                text="No Windows printers were found.",
+                fg="#4B5563",
+                bg="#FBFBFC",
+                anchor="w",
+            ).pack(fill="x")
+
+    def show_license_setup(self) -> None:
+        self.clear()
+        machine_id = get_machine_id()
+        tk.Label(
+            self.content,
+            text="License required",
+            font=("Segoe UI", 14, "bold"),
+            bg="#FBFBFC",
+        ).pack(anchor="w")
+        tk.Label(
+            self.content,
+            text="Send this Device ID to the license issuer. Then import the issued .key file.",
+            bg="#FBFBFC",
+            justify="left",
+        ).pack(anchor="w", pady=(14, 8))
+        device_id = tk.Entry(self.content, width=70, readonlybackground="white")
+        device_id.insert(0, machine_id)
+        device_id.configure(state="readonly")
+        device_id.pack(anchor="w", pady=(0, 8))
+        buttons = tk.Frame(self.content, bg="#FBFBFC")
+        buttons.pack(anchor="w")
+
+        def copy_device_id() -> None:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(machine_id)
+            self.root.update()
+            messagebox.showinfo("Device ID", "Device ID copied to the clipboard.")
+
+        tk.Button(buttons, text="Copy Device ID", command=copy_device_id).pack(side="left", padx=(0, 8))
+        tk.Button(buttons, text="Import License", command=self.import_license).pack(side="left")
+        tk.Label(
+            self.content,
+            text="QDoc will start printing only after a valid license is imported.",
+            fg="#B45309",
+            bg="#FBFBFC",
+        ).pack(anchor="w", pady=16)
+        self._render_printers()
+
     def clear(self) -> None:
         for child in self.content.winfo_children():
             child.destroy()
@@ -104,6 +193,7 @@ class QDocUI:
         payload = self.state.license_payload
         expiry = payload.get("expires_at", "Unknown")
         tk.Label(self.content, text=f"License customer: {payload.get('customer', 'Unknown')}\nLicense expiry: {expiry}\nConnections: {self.state.connection_count}\nAuthenticated connections: {self.state.authenticated_count}\nPairing required: {self.state.require_pairing}", justify="left", bg="#FBFBFC").pack(anchor="w", pady=12)
+        self._render_printers()
         tk.Button(self.content, text="Copy diagnostics", command=self.copy_diagnostics).pack(anchor="w", pady=(0, 8))
         jobs = tk.LabelFrame(self.content, text="Last 20 print jobs", bg="#FBFBFC")
         jobs.pack(fill="both", expand=True)
@@ -180,22 +270,70 @@ class QDocUI:
             if self.state.set_allowed_origin(normalized):
                 messagebox.showinfo("Saved", "Origin saved.")
         tk.Button(self.content, text="Save Origin", command=save, bg="#6E44FF", fg="white").pack(anchor="e", pady=10)
-        def import_license() -> None:
-            selected = filedialog.askopenfilename(filetypes=[("License files", "*.key"), ("All files", "*.*")])
-            if not selected:
-                return
-            try:
-                verify_license(selected, get_machine_id())
-                Path(LICENSE_PATH).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(selected, LICENSE_PATH)
-                messagebox.showinfo("License Imported", "License imported successfully.")
-            except Exception as error:
-                messagebox.showerror("License Import Failed", f"{error}\n\nMachine ID: {get_machine_id()}")
-        tk.Button(self.content, text="Import License", command=import_license).pack(anchor="w")
+        tk.Button(self.content, text="Import License", command=self.import_license).pack(anchor="w")
+
+    def import_license(self) -> None:
+        selected = filedialog.askopenfilename(
+            filetypes=[("License files", "*.key"), ("All files", "*.*")]
+        )
+        if not selected:
+            return
+        machine_id = get_machine_id()
+        try:
+            payload = verify_license(selected, machine_id)
+            Path(LICENSE_PATH).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(selected, LICENSE_PATH)
+            self.state.set_license_payload(payload)
+            messagebox.showinfo("License Imported", "License imported successfully.")
+            self.show_overview()
+            if self.on_license_ready is not None:
+                self.on_license_ready()
+        except Exception as error:
+            messagebox.showerror(
+                "License Import Failed",
+                f"{error}\n\nDevice ID: {machine_id}",
+            )
 
     def show_printers(self) -> None:
         self.clear()
         tk.Label(self.content, text="Printer Profiles", font=("Segoe UI", 14, "bold"), bg="#FBFBFC").pack(anchor="w")
+        printers, error = self._available_printers()
+        if error:
+            tk.Label(
+                self.content,
+                text=f"Unable to enumerate Windows printers: {error}",
+                fg="#B91C1C",
+                bg="#FBFBFC",
+                wraplength=480,
+                justify="left",
+            ).pack(anchor="w", pady=15)
+            return
+
+        if not printers:
+            tk.Label(
+                self.content,
+                text="No Windows printers were found. Install or connect a printer, then reopen this pane.",
+                fg="#4B5563",
+                bg="#FBFBFC",
+                wraplength=480,
+                justify="left",
+            ).pack(anchor="w", pady=15)
+            return
+
+        try:
+            default_printer = win32print.GetDefaultPrinter()
+        except (OSError, RuntimeError):
+            default_printer = "Unknown"
+        tk.Label(
+            self.content,
+            text=f"Default printer: {default_printer}",
+            bg="#FBFBFC",
+            fg="#4B5563",
+        ).pack(anchor="w", pady=(15, 8))
+        printer_list = tk.Listbox(self.content, height=min(12, len(printers)), width=65)
+        printer_list.pack(anchor="w", fill="x")
+        for printer in printers:
+            printer_list.insert(tk.END, printer)
 
     def hide(self) -> None:
         self.root.withdraw()
