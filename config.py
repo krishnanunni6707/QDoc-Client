@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import tempfile
 import threading
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "ALLOWED_ORIGIN": "",
     "USER_PREFERRED_PRINTER": None,
     "pairing_token": None,
+    "require_pairing": True,
+    "MAX_PAYLOAD_SIZE_BYTES": 35 * 1024 * 1024,
+    "PRINT_RATE_LIMIT": 10,
+    "PRINT_RATE_WINDOW_SECONDS": 60,
+    "MAX_QUEUED_PRINT_JOBS": 20,
+    "log_level": "INFO",
 }
 
 
@@ -30,10 +38,22 @@ def _validated_config(raw: Any) -> dict[str, Any]:
     allowed_origin = raw.get("ALLOWED_ORIGIN", "")
     preferred_printer = raw.get("USER_PREFERRED_PRINTER")
     pairing_token = raw.get("pairing_token")
+    require_pairing = raw.get("require_pairing", DEFAULT_CONFIG["require_pairing"])
+    max_payload_size = raw.get("MAX_PAYLOAD_SIZE_BYTES", DEFAULT_CONFIG["MAX_PAYLOAD_SIZE_BYTES"])
+    print_rate_limit = raw.get("PRINT_RATE_LIMIT", DEFAULT_CONFIG["PRINT_RATE_LIMIT"])
+    print_rate_window = raw.get("PRINT_RATE_WINDOW_SECONDS", DEFAULT_CONFIG["PRINT_RATE_WINDOW_SECONDS"])
+    max_queued_jobs = raw.get("MAX_QUEUED_PRINT_JOBS", DEFAULT_CONFIG["MAX_QUEUED_PRINT_JOBS"])
+    log_level = raw.get("log_level", DEFAULT_CONFIG["log_level"])
     return {
         "ALLOWED_ORIGIN": allowed_origin if isinstance(allowed_origin, str) else "",
         "USER_PREFERRED_PRINTER": preferred_printer if isinstance(preferred_printer, str) else None,
         "pairing_token": pairing_token if isinstance(pairing_token, str) else None,
+        "require_pairing": require_pairing if isinstance(require_pairing, bool) else DEFAULT_CONFIG["require_pairing"],
+        "MAX_PAYLOAD_SIZE_BYTES": max_payload_size if isinstance(max_payload_size, int) and max_payload_size > 0 else DEFAULT_CONFIG["MAX_PAYLOAD_SIZE_BYTES"],
+        "PRINT_RATE_LIMIT": print_rate_limit if isinstance(print_rate_limit, int) and print_rate_limit > 0 else DEFAULT_CONFIG["PRINT_RATE_LIMIT"],
+        "PRINT_RATE_WINDOW_SECONDS": print_rate_window if isinstance(print_rate_window, int) and print_rate_window > 0 else DEFAULT_CONFIG["PRINT_RATE_WINDOW_SECONDS"],
+        "MAX_QUEUED_PRINT_JOBS": max_queued_jobs if isinstance(max_queued_jobs, int) and max_queued_jobs > 0 else DEFAULT_CONFIG["MAX_QUEUED_PRINT_JOBS"],
+        "log_level": log_level.upper() if isinstance(log_level, str) and log_level.upper() in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"} else DEFAULT_CONFIG["log_level"],
     }
 
 
@@ -82,11 +102,18 @@ class AppState:
         self._lock = threading.RLock()
         settings = load_config()
         self._settings = settings
+        if self._settings["pairing_token"] is None:
+            self._settings["pairing_token"] = secrets.token_urlsafe(32)
+            save_config(self._settings)
         self._running = True
-        self._client_connected = False
+        self._active_connections: set[Any] = set()
+        self._authenticated_connections: set[Any] = set()
         self._root_window: Any = None
         self._dashboard_app: Any = None
         self._tray_icon: Any = None
+        self._connection_closer: Any = None
+        self._print_jobs: deque[dict[str, Any]] = deque(maxlen=20)
+        self._license_payload: dict[str, Any] = {}
 
     def _set_setting(self, key: str, value: Any) -> bool:
         with self._lock:
@@ -103,15 +130,102 @@ class AppState:
         with self._lock:
             self._running = value
 
-    @property
-    def client_connected(self) -> bool:
+    def add_connection(self, connection: Any) -> None:
         with self._lock:
-            return self._client_connected
+            self._active_connections.add(connection)
 
-    @client_connected.setter
-    def client_connected(self, value: bool) -> None:
+    def remove_connection(self, connection: Any) -> None:
         with self._lock:
-            self._client_connected = value
+            self._active_connections.discard(connection)
+            self._authenticated_connections.discard(connection)
+
+    def mark_authenticated(self, connection: Any) -> None:
+        with self._lock:
+            self._authenticated_connections.add(connection)
+
+    @property
+    def authenticated_count(self) -> int:
+        with self._lock:
+            return len(self._authenticated_connections)
+
+    def set_connection_closer(self, closer: Any) -> None:
+        with self._lock:
+            self._connection_closer = closer
+
+    def close_connections(self) -> None:
+        with self._lock:
+            closer = self._connection_closer
+        if closer is not None:
+            closer()
+
+    @property
+    def connection_count(self) -> int:
+        with self._lock:
+            return len(self._active_connections)
+
+    def active_connections(self) -> list[Any]:
+        with self._lock:
+            return list(self._active_connections)
+
+    def add_print_job(self, job: dict[str, Any]) -> None:
+        with self._lock:
+            self._print_jobs.append(dict(job))
+
+    def print_jobs(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return list(self._print_jobs)
+
+    def set_license_payload(self, payload: dict[str, Any]) -> None:
+        with self._lock:
+            self._license_payload = dict(payload)
+
+    @property
+    def license_payload(self) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._license_payload)
+
+    @property
+    def max_payload_size_bytes(self) -> int:
+        with self._lock:
+            return int(self._settings["MAX_PAYLOAD_SIZE_BYTES"])
+
+    @property
+    def require_pairing(self) -> bool:
+        with self._lock:
+            return bool(self._settings["require_pairing"])
+
+    @property
+    def pairing_token(self) -> str:
+        with self._lock:
+            return str(self._settings["pairing_token"])
+
+    def regenerate_pairing_token(self) -> bool:
+        with self._lock:
+            self._settings["pairing_token"] = secrets.token_urlsafe(32)
+            saved = save_config(self._settings)
+        if saved:
+            self.close_connections()
+        return saved
+
+    @property
+    def print_rate_limit(self) -> int:
+        with self._lock:
+            return int(self._settings["PRINT_RATE_LIMIT"])
+
+    @property
+    def print_rate_window_seconds(self) -> int:
+        with self._lock:
+            return int(self._settings["PRINT_RATE_WINDOW_SECONDS"])
+
+    @property
+    def max_queued_print_jobs(self) -> int:
+        with self._lock:
+            return int(self._settings["MAX_QUEUED_PRINT_JOBS"])
+
+    @property
+    def log_level(self) -> str:
+        with self._lock:
+            return str(self._settings["log_level"])
 
     @property
     def allowed_origin(self) -> str:

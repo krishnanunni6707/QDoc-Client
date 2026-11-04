@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import sys
 import os
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def main() -> int:
         serialization.Encoding.Raw,
         serialization.PublicFormat.Raw,
     )
-    print(base64.urlsafe_b64encode(public_key).decode("ascii").rstrip("="))
+    sys.stdout.write(f"{base64.urlsafe_b64encode(public_key).decode('ascii').rstrip('=')}\n")
     return 0
 
 

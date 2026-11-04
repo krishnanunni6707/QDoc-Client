@@ -1,58 +1,80 @@
-# QDoc Control Engine — User Guide
+# QDoc Local Printer Engine
 
-QDoc Control Engine is a secure local desktop print gateway designed to link your web application smoothly with your local thermal or desktop printer architecture. It handles automatic silent printing tasks, configures secure workspace environments, and runs entirely on your local computer via a system tray utility.
+QDoc is a Windows tray application that receives PDF print requests from an
+authorized web application over a local WebSocket service and submits them to
+the selected Windows printer.
 
-> The previous Fernet/static-token licensing scheme is compromised and must not be reused. Phase 2 uses Ed25519-signed licenses instead.
+## Requirements
 
----
+- Windows 10 or Windows 11, 64-bit
+- Python 3.11 or newer when running from source
+- An installed Windows printer
+- A valid QDoc license for the machine
 
-## What Does This Software Do?
+## Installation
 
-- **Seamless Print Spooling:** Connects your web dashboard instantly to any local printer without requiring manual PDF downloads or complex window setups.
-- **System Tray Operation:** Operates efficiently in the background without taking up space on your desktop taskbar.
-- **Ironclad Security Handshake:** Restricts connections exclusively to your verified web domain workspace to block malicious scripts from hijacking your printing equipment.
-- **Local Tamper Protection:** Employs built-in asset validation checks to guarantee the local configuration stays safe and secure.
+Install the generated QDoc setup package. The application runs in the Windows
+system tray. The tray menu contains:
 
----
+- **Open Control Dashboard**
+- **Link Web Account**
+- **Open Log Folder**
+- **Exit Application**
 
-## Directory Setup
+Closing the dashboard hides it; **Exit Application** stops the client.
 
-For the software to run successfully, make sure your application folder contains the following core files in the exact same directory layout:
+## License
 
-```text
-📁 QDoc App Directory/
-│
-├── 📄 qdoc_client.exe   (The main software application)
-├── 📄 license.key       (The encrypted authorization file required for launch)
-└── 📄 logo.png          (The software branding graphic element)
+On first setup, obtain the machine ID by running:
 
+```powershell
+qdoc_client.exe --show-machine-id
 ```
-## How to Run the Application
-### Launch the Engine:
 
-Double-click qdoc_client.exe. The application will instantly verify the security assets in the background.
+Send the 64-character ID to the license issuer. In the dashboard's **Link Web
+Account** pane, use **Import License** to select the issued `.key` file. The
+file is copied to `%APPDATA%\QDoc\license.key` only after signature, machine,
+customer, feature, and expiry validation succeeds.
 
-### Accessing the Application:
+## Link the web application
 
-Once open, the application runs silently from your Windows System Tray (the collection of small icons near your clock in the bottom-right corner of the desktop).
+Open **Link Web Account** from the tray or dashboard. Enter the web
+application origin, such as `https://app.example.com` or
+`http://localhost:3000`, then choose **Save Origin**. Paths, queries, and
+fragments are not accepted. Plain HTTP for a non-localhost host requires
+confirmation.
 
-To open the dashboard: Right-click the system tray logo and select "Open Control Dashboard".
+The pane displays the pairing token. Use **Show** or **Copy** when configuring
+the web application. **Regenerate** creates a new token and closes active
+connections.
 
-### Linking Your Web Account Workspace:
+The web application must connect to `ws://127.0.0.1:8765`, send the pairing
+token first, and then send `get_printers` or `print_file` requests. See
+[docs/WEB_APP_INTEGRATION.md](docs/WEB_APP_INTEGRATION.md).
 
-Open the Control Dashboard.
+## Printer profiles
 
-Click "Link Account" in the sidebar navigation menu.
+Open **Printer Profiles** to view the printer profile area. Print requests may
+name a target printer; if no target is supplied, QDoc uses the configured
+preferred printer when one is available.
 
-Enter your target web application URL (e.g., https://app.qdoc.io or http://localhost:3000) and click "Establish Secure Connection Rules".
+## Logs and diagnostics
 
-Configuring Your Preferred Printer:
+Logs are stored in `%APPDATA%\QDoc\logs\qdoc.log` with rotated backups.
+**Open Log Folder** opens the containing directory. The dashboard's
+**Copy diagnostics** button copies version, Windows, machine, license, origin,
+printer, and recent log information without the pairing token.
 
-Click "Printer Profiles" in the sidebar navigation menu.
+## Security model
 
-Choose your specific thermal or desktop printing hardware target from the dropdown list and click "Save As Preferred Printer".
+- The service binds to loopback address `127.0.0.1` on port `8765`.
+- The WebSocket `Origin` must match the configured scheme, host, and port.
+- Pairing authentication is enabled by default; `ping` and `version` are
+  available before authentication.
+- Licenses are Ed25519-signed and bound to the machine ID.
 
-### Exiting the App:
-Clicking the X button on the control dashboard panel only hides the window back into the background tray. To shut the printing services down completely, right-click the system tray logo and select "Exit Application".
+## Uninstall
 
-** Thank you!!**
+Uninstall QDoc from Windows Apps and Features. The uninstaller stops the
+running client. It asks whether to delete `%APPDATA%\QDoc`, which contains
+settings, the license, temporary files, and logs.

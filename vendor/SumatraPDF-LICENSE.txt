@@ -1,0 +1,5 @@
+SumatraPDF is distributed under the GNU General Public License, version 3.
+
+Project source and license:
+https://www.sumatrapdfreader.org/download-free-pdf-viewer
+https://www.gnu.org/licenses/gpl-3.0.html

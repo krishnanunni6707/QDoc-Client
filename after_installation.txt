@@ -1,32 +1,23 @@
+QDoc Local Printer Engine - Quick Start
 
-==========> QDoc Local Printer Engine - Quick Start Guide <==========
+1. Open the QDoc tray menu and choose "Open Control Dashboard".
+2. Obtain the machine ID with:
 
-Installation is complete! The QDoc Printer Engine is now running silently 
-in the background on your computer.
+   qdoc_client.exe --show-machine-id
 
-Follow these 3 simple steps to connect it to your web account:
+   Give the 64-character ID to the license issuer.
+3. In the dashboard's "Link Web Account" pane, choose "Import License" and
+   select the issued license file.
+4. Enter the web application's origin and choose "Save Origin".
+5. Use "Show" or "Copy" to provide the pairing token to the web application.
+6. Open "Printer Profiles" to review the printer profile area. Configure the
+   target printer from the web application's print request when needed.
 
-Step 1: Check your System Tray
-Look at the bottom-right corner of your Windows taskbar (near the system clock). 
-You will see a purple/green icon for "QDoc". 
-(If you don't see it, click the small up-arrow icon to show hidden icons).
+The tray menu also contains:
 
-Step 2: Link Your Web Account
-1. Right-click the QDoc system tray icon.
-2. Select "Link Web Account" from the menu.
-3. Paste your official web application domain.
-4. Click "Establish Connection".
+- "Open Control Dashboard"
+- "Link Web Account"
+- "Open Log Folder"
+- "Exit Application"
 
-Step 3: Unblock Insecure Content in Browser (First-time setup only)
-Because your web app is securely hosted online, your browser will initially 
-block it from talking to your local computer printer. Unblock it by doing this:
-1. Open your Vercel website dashboard in your browser.
-2. Click the Lock/Tune icon on the far left of your browser's address bar.
-3. Click "Site settings".
-4. Find "Insecure content" and change it from "Block (default)" to "Allow".
-5. Refresh your website dashboard.
-
-The connection status bar on your website will turn green and active!
-
-========================================================================
-Thank you for installing QDoc!
+Logs are stored in %APPDATA%\QDoc\logs\qdoc.log.

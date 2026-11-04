@@ -1,0 +1,36 @@
+QDoc Local Printer Engine - Third-Party Notices
+
+SumatraPDF
+  License: GNU General Public License, version 3 (GPLv3)
+  Source: https://www.sumatrapdfreader.org/download-free-pdf-viewer
+  License text: https://www.gnu.org/licenses/gpl-3.0.html
+
+Python
+  License: Python Software Foundation License
+  Source: https://www.python.org/
+  License text: https://docs.python.org/3/license.html
+
+websockets
+  License: BSD 3-Clause
+  Source: https://github.com/python-websockets/websockets
+  License text: https://github.com/python-websockets/websockets/blob/main/LICENSE
+
+pywin32
+  License: PSF License
+  Source: https://github.com/mhammond/pywin32
+  License text: https://github.com/mhammond/pywin32/blob/main/LICENSE.txt
+
+pystray
+  License: LGPL-3.0
+  Source: https://github.com/moses-palmer/pystray
+  License text: https://github.com/moses-palmer/pystray/blob/master/COPYING
+
+Pillow
+  License: HPND
+  Source: https://github.com/python-pillow/Pillow
+  License text: https://github.com/python-pillow/Pillow/blob/main/LICENSE
+
+cryptography
+  License: Apache License 2.0 / BSD 3-Clause
+  Source: https://github.com/pyca/cryptography
+  License text: https://github.com/pyca/cryptography/blob/main/LICENSE
