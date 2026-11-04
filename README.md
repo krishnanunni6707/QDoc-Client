@@ -2,6 +2,8 @@
 
 QDoc Control Engine is a secure local desktop print gateway designed to link your web application smoothly with your local thermal or desktop printer architecture. It handles automatic silent printing tasks, configures secure workspace environments, and runs entirely on your local computer via a system tray utility.
 
+> The previous Fernet/static-token licensing scheme is compromised and must not be reused. Phase 2 uses Ed25519-signed licenses instead.
+
 ---
 
 ## What Does This Software Do?

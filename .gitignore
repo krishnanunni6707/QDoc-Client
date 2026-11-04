@@ -1,7 +1,11 @@
 /build
 /dist
 /qdoc_win_env
-.unni
-test.py
 qdoc_client.spec
 *.json
+*.key
+*.pem
+logs/
+__pycache__/
+tools/*.key
+tools/*.pem
