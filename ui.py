@@ -4,23 +4,21 @@ from __future__ import annotations
 
 import os
 import queue
-import shutil
 import sys
 import tkinter as tk
 import winreg
 import platform
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 from typing import Any
 from urllib.parse import urlsplit
 
-from config import AppState, LICENSE_PATH
-from license import get_machine_id, verify_license
+from config import AppState
 from paths import app_data_dir, resource_path
 from server import LOCAL_PORT
 import win32print
 from logging_setup import recent_log_lines
-from version import VERSION
+from version import CREATOR, VERSION
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -66,13 +64,16 @@ class QDocUI:
         state: AppState,
         commands: Any,
         on_quit: Any,
-        on_license_ready: Any = None,
     ) -> None:
         self.root = root
         self.state = state
         self.commands = commands
         self.on_quit = on_quit
-        self.on_license_ready = on_license_ready
+        self._last_status_snapshot: tuple[bool, int, int] | None = None
+        self._overview_dot: tk.Canvas | None = None
+        self._overview_dot_id: int | None = None
+        self._overview_status_label: tk.Label | None = None
+        self._overview_counts_label: tk.Label | None = None
         self.root.title("QDoc Control Engine")
         self.root.geometry("760x560")
         self.root.resizable(False, False)
@@ -86,7 +87,7 @@ class QDocUI:
         self.header.pack(fill="x")
         self.header.pack_propagate(False)
         tk.Label(self.header, text="QDoc Local Service Manager", fg="white", bg="#1A1C23", font=("Segoe UI", 14, "bold")).pack(side="left", padx=20)
-        self.badge = tk.Label(self.header, text="STANDBY", fg="white", bg="#D97706", padx=12, pady=4)
+        self.badge = tk.Label(self.header, text="● NOT CONNECTED", fg="white", bg="#DC2626", padx=12, pady=4, font=("Segoe UI", 8, "bold"))
         self.badge.pack(side="right", padx=20, pady=16)
         body = tk.Frame(self.root, bg="#FBFBFC")
         body.pack(fill="both", expand=True)
@@ -145,54 +146,72 @@ class QDocUI:
                 anchor="w",
             ).pack(fill="x")
 
-    def show_license_setup(self) -> None:
-        self.clear()
-        machine_id = get_machine_id()
-        tk.Label(
-            self.content,
-            text="License required",
-            font=("Segoe UI", 14, "bold"),
-            bg="#FBFBFC",
-        ).pack(anchor="w")
-        tk.Label(
-            self.content,
-            text="Send this Device ID to the license issuer. Then import the issued .key file.",
-            bg="#FBFBFC",
-            justify="left",
-        ).pack(anchor="w", pady=(14, 8))
-        device_id = tk.Entry(self.content, width=70, readonlybackground="white")
-        device_id.insert(0, machine_id)
-        device_id.configure(state="readonly")
-        device_id.pack(anchor="w", pady=(0, 8))
-        buttons = tk.Frame(self.content, bg="#FBFBFC")
-        buttons.pack(anchor="w")
+    def _is_site_connected(self) -> bool:
+        return self.state.authenticated_count > 0
 
-        def copy_device_id() -> None:
-            self.root.clipboard_clear()
-            self.root.clipboard_append(machine_id)
-            self.root.update()
-            messagebox.showinfo("Device ID", "Device ID copied to the clipboard.")
+    def _update_connection_indicator(self, force: bool = False) -> None:
+        connected = self._is_site_connected()
+        connections = self.state.connection_count
+        authenticated = self.state.authenticated_count
+        snapshot = (connected, connections, authenticated)
+        if not force and snapshot == self._last_status_snapshot:
+            return
+        self._last_status_snapshot = snapshot
 
-        tk.Button(buttons, text="Copy Device ID", command=copy_device_id).pack(side="left", padx=(0, 8))
-        tk.Button(buttons, text="Import License", command=self.import_license).pack(side="left")
-        tk.Label(
-            self.content,
-            text="QDoc will start printing only after a valid license is imported.",
-            fg="#B45309",
-            bg="#FBFBFC",
-        ).pack(anchor="w", pady=16)
-        self._render_printers()
+        color = "#16A34A" if connected else "#DC2626"
+        badge_text = "● CONNECTED" if connected else "● NOT CONNECTED"
+        if self.badge.winfo_exists():
+            self.badge.configure(text=badge_text, bg=color)
+
+        if self._overview_dot is not None and self._overview_dot.winfo_exists() and self._overview_dot_id is not None:
+            self._overview_dot.itemconfigure(self._overview_dot_id, fill=color, outline=color)
+        if self._overview_status_label is not None and self._overview_status_label.winfo_exists():
+            self._overview_status_label.configure(
+                text="Connected to site" if connected else "Not connected to site",
+                fg=color,
+            )
+        if self._overview_counts_label is not None and self._overview_counts_label.winfo_exists():
+            self._overview_counts_label.configure(
+                text=(
+                    f"Connections: {connections}\n"
+                    f"Authenticated connections: {authenticated}\n"
+                    f"Pairing required: {self.state.require_pairing}"
+                )
+            )
 
     def clear(self) -> None:
+        self._overview_dot = None
+        self._overview_dot_id = None
+        self._overview_status_label = None
+        self._overview_counts_label = None
         for child in self.content.winfo_children():
             child.destroy()
 
     def show_overview(self) -> None:
         self.clear()
         tk.Label(self.content, text="System Service Status", font=("Segoe UI", 14, "bold"), bg="#FBFBFC").pack(anchor="w")
-        payload = self.state.license_payload
-        expiry = payload.get("expires_at", "Unknown")
-        tk.Label(self.content, text=f"License customer: {payload.get('customer', 'Unknown')}\nLicense expiry: {expiry}\nConnections: {self.state.connection_count}\nAuthenticated connections: {self.state.authenticated_count}\nPairing required: {self.state.require_pairing}", justify="left", bg="#FBFBFC").pack(anchor="w", pady=12)
+
+        status_row = tk.Frame(self.content, bg="#FBFBFC")
+        status_row.pack(anchor="w", pady=(12, 4))
+        dot = tk.Canvas(status_row, width=12, height=12, bg="#FBFBFC", highlightthickness=0)
+        dot_id = dot.create_oval(2, 2, 10, 10, fill="#DC2626", outline="#DC2626")
+        dot.pack(side="left", padx=(0, 6))
+        status_label = tk.Label(status_row, text="Not connected to site", font=("Segoe UI", 10, "bold"), bg="#FBFBFC", fg="#DC2626")
+        status_label.pack(side="left")
+
+        counts_label = tk.Label(
+            self.content,
+            text="",
+            justify="left",
+            bg="#FBFBFC",
+        )
+        counts_label.pack(anchor="w", pady=(2, 12))
+
+        self._overview_dot = dot
+        self._overview_dot_id = dot_id
+        self._overview_status_label = status_label
+        self._overview_counts_label = counts_label
+        self._update_connection_indicator(force=True)
         self._render_printers()
         tk.Button(self.content, text="Copy diagnostics", command=self.copy_diagnostics).pack(anchor="w", pady=(0, 8))
         jobs = tk.LabelFrame(self.content, text="Last 20 print jobs", bg="#FBFBFC")
@@ -214,12 +233,11 @@ class QDocUI:
             ]
         except (OSError, RuntimeError):
             printers = []
-        payload = self.state.license_payload
         diagnostics = "\n".join([
             f"QDoc version: {VERSION}",
+            f"Creator: {CREATOR}",
+            "Edition: Public (No license required)",
             f"Windows: {platform.platform()}",
-            f"Machine ID: {get_machine_id()}",
-            f"License expiry: {payload.get('expires_at', 'Unknown')}",
             f"Allowed origin: {self.state.allowed_origin}",
             f"Printers: {', '.join(printers) or 'None'}",
             "Last 20 log lines:",
@@ -270,29 +288,6 @@ class QDocUI:
             if self.state.set_allowed_origin(normalized):
                 messagebox.showinfo("Saved", "Origin saved.")
         tk.Button(self.content, text="Save Origin", command=save, bg="#6E44FF", fg="white").pack(anchor="e", pady=10)
-        tk.Button(self.content, text="Import License", command=self.import_license).pack(anchor="w")
-
-    def import_license(self) -> None:
-        selected = filedialog.askopenfilename(
-            filetypes=[("License files", "*.key"), ("All files", "*.*")]
-        )
-        if not selected:
-            return
-        machine_id = get_machine_id()
-        try:
-            payload = verify_license(selected, machine_id)
-            Path(LICENSE_PATH).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(selected, LICENSE_PATH)
-            self.state.set_license_payload(payload)
-            messagebox.showinfo("License Imported", "License imported successfully.")
-            self.show_overview()
-            if self.on_license_ready is not None:
-                self.on_license_ready()
-        except Exception as error:
-            messagebox.showerror(
-                "License Import Failed",
-                f"{error}\n\nDevice ID: {machine_id}",
-            )
 
     def show_printers(self) -> None:
         self.clear()
@@ -364,4 +359,5 @@ class QDocUI:
                     os.startfile(logs)
         except queue.Empty:
             pass
+        self._update_connection_indicator()
         self.root.after(100, self.poll_commands)

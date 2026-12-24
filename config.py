@@ -15,7 +15,6 @@ from paths import app_data_dir
 
 
 CONFIG_PATH = Path(app_data_dir()) / "qdoc_config.json"
-LICENSE_PATH = Path(app_data_dir()) / "license.key"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "ALLOWED_ORIGIN": "",
@@ -113,7 +112,6 @@ class AppState:
         self._tray_icon: Any = None
         self._connection_closer: Any = None
         self._print_jobs: deque[dict[str, Any]] = deque(maxlen=20)
-        self._license_payload: dict[str, Any] = {}
 
     def _set_setting(self, key: str, value: Any) -> bool:
         with self._lock:
@@ -174,15 +172,6 @@ class AppState:
     def print_jobs(self) -> list[dict[str, Any]]:
         with self._lock:
             return list(self._print_jobs)
-
-    def set_license_payload(self, payload: dict[str, Any]) -> None:
-        with self._lock:
-            self._license_payload = dict(payload)
-
-    @property
-    def license_payload(self) -> dict[str, Any]:
-        with self._lock:
-            return dict(self._license_payload)
 
     @property
     def max_payload_size_bytes(self) -> int:

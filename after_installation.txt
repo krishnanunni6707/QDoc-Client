@@ -1,17 +1,13 @@
 QDoc Local Printer Engine - Quick Start
+Created by Krishnanunni H Pillai
 
 1. Open the QDoc tray menu and choose "Open Control Dashboard".
-2. Obtain the machine ID with:
-
-   qdoc_client.exe --show-machine-id
-
-   Give the 64-character ID to the license issuer.
-3. In the dashboard's "Link Web Account" pane, choose "Import License" and
-   select the issued license file.
-4. Enter the web application's origin and choose "Save Origin".
-5. Use "Show" or "Copy" to provide the pairing token to the web application.
-6. Open "Printer Profiles" to review the printer profile area. Configure the
-   target printer from the web application's print request when needed.
+2. QDocClient starts ready to use — no license file or device activation is required.
+3. In the dashboard's "Link Web Account" pane, enter the web application's origin
+   and choose "Save Origin".
+4. Use "Show" or "Copy" to provide the pairing token to the web application.
+5. Open "Printer Profiles" to review the available Windows printers. Configure
+   the target printer from the web application's print request when needed.
 
 The tray menu also contains:
 

@@ -29,8 +29,3 @@ Pillow
   License: HPND
   Source: https://github.com/python-pillow/Pillow
   License text: https://github.com/python-pillow/Pillow/blob/main/LICENSE
-
-cryptography
-  License: Apache License 2.0 / BSD 3-Clause
-  Source: https://github.com/pyca/cryptography
-  License text: https://github.com/pyca/cryptography/blob/main/LICENSE

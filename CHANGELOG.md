@@ -1,7 +1,11 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 — Public Edition (Created by Krishnanunni H Pillai)
 
+- Removed runtime licensing requirement so QDocClient runs publicly with zero
+  machine-bound license keys.
+- Added creator attribution for Krishnanunni H Pillai across application
+  metadata, dashboard UI, installer, and documentation.
 - Phase 1: moved resources, configuration, and application data to the
   per-user QDoc application-data directory.
 - Phase 2: replaced the legacy licensing scheme with Ed25519-signed,

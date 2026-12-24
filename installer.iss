@@ -5,6 +5,7 @@
 [Setup]
 AppName=QDoc Local Printer Engine
 AppVersion={#AppVersion}
+AppPublisher=Krishnanunni H Pillai
 DefaultDirName={autopf}\QDoc
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -16,9 +17,6 @@ OutputBaseFilename=QDoc-Setup-{#AppVersion}
 AppMutex=QDocLocalPrinterEngineMutex
 CloseApplications=yes
 
-#ifexist "LICENSE"
-LicenseFile=LICENSE
-#endif
 #ifexist "Before_installation.txt"
 InfoBeforeFile=Before_installation.txt
 #endif
@@ -52,6 +50,6 @@ begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM qdoc_client.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   if CurUninstallStep = usPostUninstall then
-    if MsgBox('Delete QDoc settings, license, and logs from %APPDATA%\QDoc?', mbConfirmation, MB_YESNO) = IDYES then
+    if MsgBox('Delete QDoc settings and logs from %APPDATA%\QDoc?', mbConfirmation, MB_YESNO) = IDYES then
       DelTree(ExpandConstant('{userappdata}\QDoc'), True, True, True);
 end;

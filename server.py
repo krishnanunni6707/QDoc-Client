@@ -104,6 +104,8 @@ class QDocServer:
         self.state.add_connection(websocket)
         print_timestamps: deque[float] = deque()
         authenticated = not self.state.require_pairing
+        if authenticated:
+            self.state.mark_authenticated(websocket)
         auth_attempts = 0
         try:
             async for message in websocket:

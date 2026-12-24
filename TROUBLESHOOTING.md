@@ -12,12 +12,6 @@ Use the existing tray instance. If it is not visible, check hidden tray icons.
 Only one QDoc instance can run because it uses the named mutex
 `QDocLocalPrinterEngineMutex`.
 
-## License invalid or expired
-
-Import the license again from **Link Web Account > Import License**. The error
-dialog includes the machine ID. Provide that exact 64-character ID to the
-license issuer and verify that the license has not expired.
-
 ## Printer not found
 
 Install the printer in Windows and use its exact name as the print request's
@@ -46,5 +40,5 @@ default). Reduce the PDF size before sending it.
 
 Logs are at `%APPDATA%\QDoc\logs\qdoc.log`, with rotated backups. Use the tray
 menu item **Open Log Folder**. In the dashboard, choose **Copy diagnostics** to
-copy version, Windows, machine, license, origin, printer, and recent log data
+copy version, creator, Windows, origin, printer, and recent log data
 without copying the pairing token.

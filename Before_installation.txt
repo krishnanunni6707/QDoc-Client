@@ -1,10 +1,11 @@
 QDoc Local Printer Engine - Installation Notes
+Created by Krishnanunni H Pillai
 
 Before installing:
 
 1. Use Windows 10 or Windows 11, 64-bit.
 2. Install and test the Windows printer that QDoc will use.
-3. Keep the issued license or the license issuer's instructions available.
+3. No license key is required — QDocClient is free and open for public use.
 4. Ensure the web application origin you will use is known.
 
 After installation, QDoc runs in the system tray and listens only on

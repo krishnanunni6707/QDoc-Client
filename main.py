@@ -1,4 +1,7 @@
-"""QDoc application startup and background-thread orchestration."""
+"""QDoc application startup and background-thread orchestration.
+
+Created by Krishnanunni H Pillai.
+"""
 
 from __future__ import annotations
 
@@ -17,13 +20,13 @@ import win32event
 import winerror
 from PIL import Image, ImageDraw
 
-from config import AppState, LICENSE_PATH
-from license import get_machine_id, verify_license
+from config import AppState
 from logging_setup import configure_logging, install_exception_hooks
 from paths import resource_path
 from printing import PrintingEngine
 from server import LOCAL_PORT, start_websocket_server
 from ui import QDocUI
+from version import CREATOR, VERSION
 
 
 LOGGER = logging.getLogger(__name__)
@@ -42,17 +45,6 @@ def load_logo(size: tuple[int, int] = (64, 64)) -> Image.Image:
     return image
 
 
-def check_license(state: AppState) -> bool:
-    machine_id = get_machine_id()
-    if not os.path.exists(LICENSE_PATH):
-        return False
-    try:
-        state.set_license_payload(verify_license(str(LICENSE_PATH), machine_id))
-        return True
-    except Exception:
-        return False
-
-
 def acquire_mutex() -> object | None:
     mutex = win32event.CreateMutex(None, False, MUTEX_NAME)
     if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
@@ -63,13 +55,13 @@ def acquire_mutex() -> object | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--show-machine-id", action="store_true")
+    parser.add_argument("--version", action="store_true")
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
-    if args.show_machine_id:
+    if args.version:
         output = getattr(sys, "stdout", None)
         if output is not None:
-            output.write(f"{get_machine_id()}\n")
+            output.write(f"QDocClient {VERSION} (Created by {CREATOR})\n")
         return
     mutex = acquire_mutex()
     if mutex is None:
@@ -140,14 +132,11 @@ def main() -> None:
         )
         threading.Thread(target=state.tray_icon.run, daemon=True).start()
 
-    ui = QDocUI(root, state, commands, quit_app, on_license_ready=start_services)
+    ui = QDocUI(root, state, commands, quit_app)
     state.root_window = root
     state.dashboard_app = ui
-    if check_license(state):
-        ui.show_overview()
-        start_services()
-    else:
-        ui.show_license_setup()
+    ui.show_overview()
+    start_services()
     root.mainloop()
 
 

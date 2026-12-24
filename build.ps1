@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$Debug,
     [switch]$Installer
 )
@@ -46,12 +46,12 @@ VSVersionInfo(
         StringTable(
           '040904B0',
           [
-            StringStruct('CompanyName', 'QDoc'),
+            StringStruct('CompanyName', 'Krishnanunni H Pillai'),
             StringStruct('ProductName', 'QDoc Local Printer Engine'),
-            StringStruct('FileDescription', 'QDoc Local Printer Engine'),
+            StringStruct('FileDescription', 'QDoc Local Printer Engine — Created by Krishnanunni H Pillai'),
             StringStruct('FileVersion', '$version'),
             StringStruct('ProductVersion', '$version'),
-            StringStruct('LegalCopyright', 'Copyright (c) QDoc')
+            StringStruct('LegalCopyright', 'Copyright (c) 2026 Krishnanunni H Pillai')
           ]
         )
       ]
@@ -96,9 +96,9 @@ if ($fileVersion -notlike "$version*") {
     throw "Executable version '$fileVersion' does not match VERSION '$version'."
 }
 
-$machineIdOutput = & $clientPath --show-machine-id 2>$null
-if ($LASTEXITCODE -ne 0 -or $machineIdOutput -notmatch '^[0-9a-fA-F]{64}$') {
-    throw "Post-build machine ID smoke test failed."
+$versionOutput = & $clientPath --version 2>$null
+if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape($version)) {
+    throw "Post-build version smoke test failed."
 }
 
 function Sign-Artifact([string]$path) {

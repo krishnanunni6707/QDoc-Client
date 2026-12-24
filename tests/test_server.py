@@ -184,3 +184,21 @@ async def test_websocket_integration(monkeypatch):
             print_response = json.loads(await websocket.recv())
             assert print_response["status"] == "success"
             assert print_response["job_id"] == "job-1"
+
+
+@pytest.mark.asyncio
+async def test_open_mode_tracks_connected_site_count(monkeypatch):
+    state = AppState()
+    state._settings.update({"ALLOWED_ORIGIN": "http://example.test", "require_pairing": False})
+    qdoc_server = server.QDocServer(state, FakeEngine())
+    seen_authenticated = []
+
+    class ConnectedCheckSocket(FakeWebSocket):
+        async def __anext__(self):
+            seen_authenticated.append(state.authenticated_count)
+            return await super().__anext__()
+
+    websocket = ConnectedCheckSocket([json.dumps({"action": "ping"})])
+    await qdoc_server.handler(websocket)
+    assert seen_authenticated[0] == 1
+    assert state.authenticated_count == 0

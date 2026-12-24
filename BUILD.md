@@ -23,8 +23,8 @@ The build warns when `vendor\SumatraPDF.exe` is absent, so the resulting executa
 ## Clean-VM test checklist
 
 1. Install the generated setup.
-2. Place a valid license for the machine in `%APPDATA%\QDoc\license.key`.
+2. Launch QDocClient (starts immediately without any license file).
 3. Link the web application origin.
 4. Select a printer and print a test document.
 5. Uninstall and confirm the optional `%APPDATA%\QDoc` cleanup prompt.
-6. Reinstall and repeat the license, link, and print checks.
+6. Reinstall and repeat the link and print checks.

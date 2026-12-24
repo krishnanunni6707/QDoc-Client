@@ -35,3 +35,10 @@ def test_app_state_thread_safety(tmp_path, monkeypatch):
     assert state.authenticated_count == 1
     state.remove_connection("one")
     assert state.connection_count == 0
+
+
+def test_public_edition_and_creator_metadata():
+    import version
+
+    assert version.CREATOR == "Krishnanunni H Pillai"
+    assert not hasattr(config, "LICENSE_PATH")
